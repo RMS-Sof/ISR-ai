@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Information Storage & Retrieval</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=IBM+Plex+Mono:wght@300;400;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #2a2a3a;
+    --amber: #f5a623;
+    --amber-light: #ffc95c;
+    --amber-dim: rgba(245,166,35,0.12);
+    --cyan: #00d4ff;
+    --red: #ff4757;
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+    --mono: 'IBM Plex Mono', monospace;
+    --serif: 'Playfair Display', Georgia, serif;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  /* ── Slide Container ── */
+  .deck {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 60px 70px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0;
+    transform: translateY(30px);
+    pointer-events: none;
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    overflow: hidden;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: all;
+  }
+  .slide.exit {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+
+  /* ── Background grid pattern ── */
+  .slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 60px 60px;
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  /* ── Navigation ── */
+  .nav {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: rgba(22,22,31,0.9);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 12px 24px;
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .nav button {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    padding: 7px 18px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .nav button:hover { border-color: var(--amber); color: var(--amber); }
+  .nav-counter {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    min-width: 60px;
+    text-align: center;
+  }
+  .nav-dots {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .dot.active { background: var(--amber); transform: scale(1.4); }
+
+  /* ── Progress bar ── */
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--amber), var(--cyan));
+    transition: width 0.4s ease;
+    z-index: 200;
+  }
+
+  /* ── Typography Utilities ── */
+  .slide-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--amber);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .slide-label::after {
+    content: '';
+    flex: 1;
+    max-width: 60px;
+    height: 1px;
+    background: var(--amber);
+    opacity: 0.5;
+  }
+
+  h1.display {
+    font-family: var(--serif);
+    font-size: clamp(38px, 5.5vw, 72px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  h2.section-title {
+    font-family: var(--serif);
+    font-size: clamp(28px, 3.5vw, 48px);
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 36px;
+  }
+  .accent { color: var(--amber); }
+  .accent-cyan { color: var(--cyan); }
+
+  p.lead {
+    font-size: 17px;
+    line-height: 1.75;
+    color: var(--muted);
+    max-width: 680px;
+    font-weight: 300;
+  }
+
+  /* ── Cards / Grids ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 14px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--amber); }
+  .card-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--amber);
+    letter-spacing: 0.15em;
+    margin-bottom: 10px;
+  }
+  .card h3 {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+  .card p {
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+    font-weight: 300;
+  }
+  .card-accent { border-top: 2px solid var(--amber); }
+  .card-cyan { border-top: 2px solid var(--cyan); }
+  .card-red { border-top: 2px solid var(--red); }
+
+  /* ── Algorithm / Code block ── */
+  .algo-block {
+    background: #0d0d16;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--amber);
+    border-radius: 8px;
+    padding: 18px 22px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.8;
+    color: #b0b0cc;
+  }
+  .algo-block .kw { color: var(--amber); }
+  .algo-block .fn { color: var(--cyan); }
+  .algo-block .comment { color: #505070; font-style: italic; }
+  .algo-block .num { color: #ff8fab; }
+
+  /* ── Timeline / Process ── */
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 16px;
+    top: 8px; bottom: 8px;
+    width: 1px;
+    background: linear-gradient(var(--amber), var(--cyan));
+  }
+  .tl-item {
+    display: flex;
+    gap: 20px;
+    padding: 10px 0;
+    align-items: flex-start;
+  }
+  .tl-dot {
+    width: 33px;
+    height: 33px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 2px solid var(--amber);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    flex-shrink: 0;
+    z-index: 1;
+  }
+  .tl-content h4 {
+    font-family: var(--serif);
+    font-size: 16px;
+    margin-bottom: 3px;
+  }
+  .tl-content p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Highlight boxes ── */
+  .highlight-box {
+    background: var(--amber-dim);
+    border: 1px solid rgba(245,166,35,0.3);
+    border-radius: 10px;
+    padding: 20px 26px;
+    margin-top: 20px;
+  }
+  .highlight-box p { font-size: 14px; line-height: 1.7; color: #d4b870; }
+
+  /* ── Cover slide specifics ── */
+  .cover-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 60% at 75% 50%, rgba(245,166,35,0.07) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 20% 80%, rgba(0,212,255,0.05) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .big-num {
+    position: absolute;
+    right: -20px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--serif);
+    font-size: 320px;
+    font-weight: 900;
+    color: rgba(245,166,35,0.04);
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+  .tag-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+  }
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Table ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--amber);
+    text-transform: uppercase;
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(42,42,58,0.5);
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  td:first-child { color: var(--text); font-weight: 500; }
+  tr:hover td { background: rgba(245,166,35,0.04); }
+
+  /* ── Layout helpers ── */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .split-left { display: flex; flex-direction: column; gap: 16px; }
+  .mb-sm { margin-bottom: 10px; }
+  .mb { margin-bottom: 20px; }
+  .mb-lg { margin-bottom: 32px; }
+
+  /* ── AI Slide ── */
+  .ai-glow {
+    position: absolute;
+    width: 350px; height: 350px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,212,255,0.12), transparent 70%);
+    right: -80px; top: -60px;
+    pointer-events: none;
+  }
+  .ai-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.3);
+    border-radius: 30px;
+    padding: 5px 14px 5px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    margin-bottom: 6px;
+  }
+  .ai-pill-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    animation: pulse 1.5s ease infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* ── Metric boxes ── */
+  .metric-row { display: flex; gap: 16px; margin-top: 20px; }
+  .metric {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    text-align: center;
+  }
+  .metric-val {
+    font-family: var(--serif);
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--amber);
+    line-height: 1;
+    margin-bottom: 5px;
+  }
+  .metric-label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.12em; }
+
+  /* ── Slide-in animation for cards ── */
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .slide.active .card,
+  .slide.active .tl-item,
+  .slide.active .algo-block {
+    animation: cardIn 0.4s ease both;
+  }
+  .slide.active .card:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .card:nth-child(2) { animation-delay: 0.12s; }
+  .slide.active .card:nth-child(3) { animation-delay: 0.19s; }
+  .slide.active .card:nth-child(4) { animation-delay: 0.26s; }
+  .slide.active .tl-item:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .tl-item:nth-child(2) { animation-delay: 0.15s; }
+  .slide.active .tl-item:nth-child(3) { animation-delay: 0.25s; }
+  .slide.active .tl-item:nth-child(4) { animation-delay: 0.35s; }
+
+  /* scrollable slide content */
+  .slide-inner { overflow-y: auto; max-height: calc(100vh - 180px); scrollbar-width: none; }
+  .slide-inner::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="deck" id="deck">
+
+  <!-- ══════════════ SLIDE 1: COVER ══════════════ -->
+  <div class="slide active" data-index="0">
+    <div class="cover-bg"></div>
+    <div class="big-num">IS&R</div>
+    <div class="slide-label">Computer Science · Graduate Course</div>
+    <h1 class="display">
+      Information<br><span class="accent">Storage</span> &amp;<br>Retrieval
+    </h1>
+    <p class="lead" style="margin-top:22px;">
+      A deep dive into the architectures, algorithms, and AI-driven transformations shaping how we store, index, and retrieve knowledge at scale.
+    </p>
+    <div class="tag-row">
+      <span class="tag">Indexing</span>
+      <span class="tag">Ranking Algorithms</span>
+      <span class="tag">Query Processing</span>
+      <span class="tag">Vector Search</span>
+      <span class="tag">Database Theory</span>
+      <span class="tag">AI / ML</span>
+      <span class="tag">Information Retrieval</span>
+    </div>
+    <div style="margin-top:40px; font-family:var(--mono); font-size:11px; color:var(--muted); display:flex; gap:30px;">
+      <span>14 Slides</span>
+      <span>·</span>
+      <span>Core Concepts + Algorithms + AI Impact</span>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 2: WHAT IS IS&R ══════════════ -->
+  <div class="slide" data-index="1">
+    <div class="slide-label">01 — Overview</div>
+    <div class="split">
+      <div class="split-left">
+        <h2 class="section-title" style="margin-bottom:0">What is Information Storage &amp; Retrieval?</h2>
+        <p class="lead">ISR is the science and engineering of organizing vast collections of information so that relevant items can be found efficiently in response to a user's need.</p>
+        <div class="highlight-box">
+          <p><strong style="color:var(--amber)">Core challenge:</strong> Given a corpus of millions of documents and an ambiguous user query, find and rank the most relevant documents in milliseconds.</p>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card card-accent">
+          <div class="card-num">SCOPE 01</div>
+          <h3>Storage</h3>
+          <p>Physical & logical organization of data — databases, file systems, indexes, compression, and data structures optimized for retrieval.</p>
+        </div>
+        <div class="card card-accent">
+          <div class="card-num">SCOPE 02</div>
+          <h3>Retrieval</h3>
+          <p>Query processing, ranking functions, relevance feedback, and result presentation — transforming a query into a ranked list of results.</p>
+        </div>
+        <div class="card card-accent">
+          <div class="card-num">SCOPE 03</div>
+          <h3>Evaluation</h3>
+          <p>Measuring system quality using precision, recall, F-measure, NDCG, MRR, and user-centric metrics.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 3: DATA MODELS ══════════════ -->
+  <div class="slide" data-index="2">
+    <div class="slide-label">02 — Data Models</div>
+    <h2 class="section-title">Information <span class="accent">Storage</span> Models</h2>
+    <div class="grid-4">
+      <div class="card card-accent">
+        <div class="card-num">MODEL 01</div>
+        <h3>Relational</h3>
+        <p>Data in tables with rows & columns. ACID guarantees. SQL querying. B-Tree indexing for fast lookups. Ideal for structured, transactional data.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">MODEL 02</div>
+        <h3>Document Store</h3>
+        <p>JSON/BSON documents with flexible schemas. Used in MongoDB, CouchDB. Supports nested data and dynamic fields without schema migration.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">MODEL 03</div>
+        <h3>Key-Value Store</h3>
+        <p>Simplest model. O(1) lookups via hash. Used for caching (Redis), session storage, and distributed systems requiring maximum throughput.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">MODEL 04</div>
+        <h3>Column-Family</h3>
+        <p>Data grouped by column families (Cassandra, HBase). Optimal for analytical queries on large datasets and sparse data at massive scale.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 05</div>
+        <h3>Graph DB</h3>
+        <p>Nodes and edges representing relationships. Neo4j, Amazon Neptune. Excels at traversal queries, social networks, and knowledge graphs.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 06</div>
+        <h3>Time-Series</h3>
+        <p>Optimized for timestamped sequences (InfluxDB, TimescaleDB). Compression, downsampling, and window functions built-in.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 07</div>
+        <h3>Vector Store</h3>
+        <p>Stores high-dimensional embeddings. Supports approximate nearest neighbor search. Powers semantic search and RAG systems (Pinecone, Weaviate).</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 08</div>
+        <h3>Full-Text Index</h3>
+        <p>Inverted indexes, tokenization pipelines, BM25 scoring. Elasticsearch, Apache Solr, Lucene. Purpose-built for document retrieval.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 4: INVERTED INDEX ══════════════ -->
+  <div class="slide" data-index="3">
+    <div class="slide-label">03 — Core Data Structure</div>
+    <div class="split">
+      <div class="split-left">
+        <h2 class="section-title" style="margin-bottom:0">The Inverted Index</h2>
+        <p class="lead">The backbone of text retrieval. Maps every unique term to the list of documents in which it appears — enabling sub-millisecond query matching across billions of documents.</p>
+        <div class="highlight-box" style="margin-top:16px;">
+          <p><strong style="color:var(--amber)">Construction steps:</strong> Tokenize → Normalize (lowercase, stemming) → Build postings lists → Compress with delta encoding → Sort by term.</p>
+        </div>
+        <div class="metric-row" style="margin-top:16px;">
+          <div class="metric">
+            <div class="metric-val">O(1)</div>
+            <div class="metric-label">Term Lookup</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">∩ ∪</div>
+            <div class="metric-val" style="font-size:14px; color:var(--muted)">Query Ops</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">~20%</div>
+            <div class="metric-label">Compression</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="algo-block">
+          <span class="comment">// Inverted Index Structure</span><br>
+          <span class="kw">index</span> = {<br>
+          &nbsp;&nbsp;<span class="fn">"machine"</span>: [<span class="num">1</span>, <span class="num">3</span>, <span class="num">7</span>, <span class="num">42</span>],<br>
+          &nbsp;&nbsp;<span class="fn">"learning"</span>: [<span class="num">1</span>, <span class="num">5</span>, <span class="num">7</span>, <span class="num">18</span>],<br>
+          &nbsp;&nbsp;<span class="fn">"neural"</span>:   [<span class="num">2</span>, <span class="num">5</span>, <span class="num">99</span>],<br>
+          &nbsp;&nbsp;<span class="fn">"retrieval"</span>:[<span class="num">3</span>, <span class="num">7</span>, <span class="num">22</span>, <span class="num">55</span>]<br>
+          }<br><br>
+          <span class="comment">// Boolean AND query: "machine" AND "learning"</span><br>
+          <span class="kw">merge</span>([<span class="num">1,3,7,42</span>], [<span class="num">1,5,7,18</span>])<br>
+          → [<span class="num">1</span>, <span class="num">7</span>]  <span class="comment">// O(n+m) merge</span><br><br>
+          <span class="comment">// Delta-encoded postings (compression)</span><br>
+          [<span class="num">1</span>, <span class="num">3</span>, <span class="num">7</span>, <span class="num">42</span>] → [<span class="num">1</span>, <span class="num">+2</span>, <span class="num">+4</span>, <span class="num">+35</span>]
+        </div>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--muted);">
+          Compression techniques: γ-coding, Elias delta, PForDelta, SIMD-accelerated decompression
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 5: RETRIEVAL MODELS ══════════════ -->
+  <div class="slide" data-index="4">
+    <div class="slide-label">04 — Retrieval Models</div>
+    <h2 class="section-title">Classical <span class="accent">Retrieval</span> Models</h2>
+    <div class="grid-3">
+      <div class="card card-accent">
+        <div class="card-num">MODEL 01</div>
+        <h3>Boolean Model</h3>
+        <p>Documents either match or don't. Queries use AND, OR, NOT. Precise but no ranking. Binary relevance leads to poor user experience at scale.</p>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--amber);">score ∈ {0, 1}</div>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">MODEL 02</div>
+        <h3>Vector Space Model</h3>
+        <p>Documents and queries as TF-IDF weighted vectors in high-dimensional space. Relevance = cosine similarity. Handles partial matches and ranking.</p>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--amber);">sim(q,d) = (q·d)/(|q||d|)</div>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">MODEL 03</div>
+        <h3>Probabilistic Model</h3>
+        <p>Rank documents by P(relevant | document, query). Binary Independence Model (BIM) and BM25 are the most widely deployed variants.</p>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--amber);">P(R=1 | d, q)</div>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 04</div>
+        <h3>Language Model (LM)</h3>
+        <p>Estimate P(query | document). Query likelihood model with Dirichlet or Jelinek-Mercer smoothing to handle zero-probability terms.</p>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--cyan);">P(q | θ_d)</div>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 05</div>
+        <h3>Latent Semantic (LSI)</h3>
+        <p>SVD decomposition reveals hidden semantic structure. Queries and docs projected to latent space; similarity handles synonymy and polysemy.</p>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--cyan);">M ≈ UΣVᵀ</div>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">MODEL 06</div>
+        <h3>Neural / Dense Models</h3>
+        <p>BERT-based bi-encoders (DPR, E5) create semantic embeddings. Approximate nearest neighbor search replaces exact lookup at billion-scale.</p>
+        <div style="margin-top:12px; font-family:var(--mono); font-size:11px; color:var(--cyan);">emb(q) · emb(d)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 6: TF-IDF & BM25 ══════════════ -->
+  <div class="slide" data-index="5">
+    <div class="slide-label">05 — Ranking Algorithms</div>
+    <h2 class="section-title">TF-IDF &amp; <span class="accent">BM25</span></h2>
+    <div class="split">
+      <div>
+        <p class="lead" style="margin-bottom:20px;">TF-IDF weights terms by how frequent they are in a document vs. how rare they are corpus-wide. BM25 adds document length normalization and term saturation — the gold standard for text ranking for 30 years.</p>
+        <table>
+          <thead>
+            <tr><th>Component</th><th>TF-IDF</th><th>BM25</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Term Frequency</td><td>Raw or log tf</td><td>Saturated: tf/(tf+k₁)</td></tr>
+            <tr><td>Doc Length</td><td>Not handled</td><td>Normalized via b</td></tr>
+            <tr><td>IDF</td><td>log(N/df)</td><td>log((N−df+0.5)/(df+0.5))</td></tr>
+            <tr><td>Params</td><td>None</td><td>k₁≈1.2, b≈0.75</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="algo-block">
+          <span class="comment">// BM25 Score</span><br>
+          <span class="kw">def</span> <span class="fn">bm25</span>(q, d, corpus):<br>
+          &nbsp;&nbsp;score = <span class="num">0</span><br>
+          &nbsp;&nbsp;<span class="kw">for</span> term <span class="kw">in</span> q:<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;tf = freq(term, d)<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;df = doc_freq(term)<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;N = len(corpus)<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;avgdl = avg_doc_len()<br><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;idf = log((<span class="num">N</span>−df+<span class="num">0.5</span>)/(df+<span class="num">0.5</span>))<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;norm = tf*(k₁+<span class="num">1</span>) / (tf + k₁*(<span class="num">1</span>−b+b*<span class="fn">len</span>(d)/avgdl))<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;score += idf * norm<br>
+          &nbsp;&nbsp;<span class="kw">return</span> score
+        </div>
+        <div class="highlight-box" style="margin-top:14px;">
+          <p>BM25 is still used in Google, Elasticsearch, and most production search systems — often as the first-stage retriever in a hybrid pipeline.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 7: PAGERANK ══════════════ -->
+  <div class="slide" data-index="6">
+    <div class="slide-label">06 — Link Analysis</div>
+    <div class="split">
+      <div class="split-left">
+        <h2 class="section-title" style="margin-bottom:0">PageRank &amp; HITS</h2>
+        <p class="lead">Link analysis algorithms exploit the hyperlink graph of the web to determine document authority. A link from page A to page B is a vote of confidence.</p>
+        <div class="highlight-box">
+          <p><strong style="color:var(--amber)">PageRank intuition:</strong> A page is important if important pages link to it. Equivalent to the stationary distribution of a random walk over the web graph with a damping factor d ≈ 0.85.</p>
+        </div>
+        <div class="metric-row" style="margin-top:14px;">
+          <div class="metric">
+            <div class="metric-val">~85%</div>
+            <div class="metric-label">Damping factor</div>
+          </div>
+          <div class="metric">
+            <div class="metric-val">Power</div>
+            <div class="metric-val" style="font-size:14px; color:var(--muted)">Iteration</div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="algo-block">
+          <span class="comment">// PageRank formula</span><br>
+          PR(A) = (<span class="num">1</span>−d) + d × Σ PR(T_i)/C(T_i)<br><br>
+          <span class="comment">// d = damping factor (0.85)</span><br>
+          <span class="comment">// T_i = pages linking to A</span><br>
+          <span class="comment">// C(T_i) = outbound links of T_i</span>
+        </div>
+        <div class="card card-cyan">
+          <div class="card-num">HITS ALGORITHM</div>
+          <h3>Hubs &amp; Authorities</h3>
+          <p>Kleinberg's HITS computes two scores: Authority (linked to by good hubs) and Hub (links to good authorities). Iterates to convergence. Query-dependent vs. PageRank's global computation.</p>
+        </div>
+        <div class="card card-red">
+          <div class="card-num">SPAM RESISTANCE</div>
+          <h3>TrustRank</h3>
+          <p>Combats link spam by propagating trust from a small set of hand-verified seed pages. Trust decays over link distance.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 8: INDEXING & QUERY PROCESSING ══════════════ -->
+  <div class="slide" data-index="7">
+    <div class="slide-label">07 — Query Processing</div>
+    <h2 class="section-title">Query Processing <span class="accent">Pipeline</span></h2>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot">01</div>
+        <div class="tl-content">
+          <h4>Query Understanding</h4>
+          <p>Tokenization, spell correction, query expansion (synonyms via WordNet, pseudo-relevance feedback), intent classification (navigational / informational / transactional).</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">02</div>
+        <div class="tl-content">
+          <h4>First-Stage Retrieval (Recall)</h4>
+          <p>Fast candidate generation using inverted index (BM25) or approximate nearest neighbor (HNSW, IVF). Goal: retrieve ~1000 candidates in &lt;10ms from billions of docs.</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">03</div>
+        <div class="tl-content">
+          <h4>Re-Ranking (Precision)</h4>
+          <p>Neural cross-encoders (BERT, ColBERT) re-score top-k candidates with full query-document attention. More expensive but much higher quality. ~50–200ms.</p>
+        </div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot">04</div>
+        <div class="tl-content">
+          <h4>Result Fusion &amp; Presentation</h4>
+          <p>Reciprocal Rank Fusion (RRF) merges multiple retrieval signals. Snippets extracted, answers highlighted, personalization applied.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 9: ANN ALGORITHMS ══════════════ -->
+  <div class="slide" data-index="8">
+    <div class="slide-label">08 — Vector Search</div>
+    <h2 class="section-title">Approximate Nearest Neighbor <span class="accent">Algorithms</span></h2>
+    <div class="grid-3">
+      <div class="card card-accent">
+        <div class="card-num">ALGO 01</div>
+        <h3>HNSW</h3>
+        <p>Hierarchical Navigable Small World graph. Multi-layer proximity graph with logarithmic search complexity. State-of-the-art recall vs. speed tradeoff. Used in Faiss, Weaviate, Qdrant.</p>
+        <div style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--amber);">O(log n) search</div>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">ALGO 02</div>
+        <h3>IVF (Inverted File)</h3>
+        <p>K-means clusters the vector space. Query searches only nearest cluster centroids (nprobe). Scales to billions of vectors with quantization (IVF-PQ).</p>
+        <div style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--amber);">Faiss · ScaNN</div>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">ALGO 03</div>
+        <h3>LSH (Locality Sensitive Hashing)</h3>
+        <p>Random projections hash similar vectors into the same bucket with high probability. Sublinear search. Tunable precision-recall via hash tables and bands.</p>
+        <div style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--amber);">P(collision) ∝ sim</div>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">ALGO 04</div>
+        <h3>Product Quantization (PQ)</h3>
+        <p>Compresses vectors by splitting into sub-vectors and quantizing each independently. 32-64× compression with minimal recall loss. Enables billion-scale search on a single machine.</p>
+        <div style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--cyan);">Memory: O(n·k/32)</div>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">ALGO 05</div>
+        <h3>DiskANN</h3>
+        <p>Graph-based ANN designed for SSD storage. Enables fresh and billion-scale vector search without fitting all vectors in RAM. Used in Azure Cognitive Search.</p>
+        <div style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--cyan);">SSD-native graph</div>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">ALGO 06</div>
+        <h3>ScaNN (Google)</h3>
+        <p>Asymmetric hashing + score-aware quantization. Achieves best-in-class ANN benchmark performance. Powers Google Search and YouTube recommendations.</p>
+        <div style="margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--cyan);">Anisotropic loss</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 10: EVALUATION METRICS ══════════════ -->
+  <div class="slide" data-index="9">
+    <div class="slide-label">09 — Evaluation</div>
+    <div class="split">
+      <div class="split-left">
+        <h2 class="section-title" style="margin-bottom:12px;">Evaluation <span class="accent">Metrics</span></h2>
+        <p class="lead">How do we know if retrieval is good? IR systems are evaluated on test collections (TREC, MS MARCO, BEIR) with relevance judgments from human assessors.</p>
+        <div class="highlight-box">
+          <p>The <strong style="color:var(--amber)">Cranfield paradigm</strong>: fixed document collection + queries + relevance judgments → reproducible, comparable benchmarking.</p>
+        </div>
+      </div>
+      <div>
+        <table>
+          <thead>
+            <tr><th>Metric</th><th>Formula / Description</th><th>Use When</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Precision@k</td><td>Rel. docs in top-k / k</td><td>User sees top-k results</td></tr>
+            <tr><td>Recall</td><td>Retrieved rel. / Total rel.</td><td>All results matter</td></tr>
+            <tr><td>F1 Score</td><td>2 × P × R / (P + R)</td><td>Balanced trade-off</td></tr>
+            <tr><td>MAP</td><td>Mean Average Precision</td><td>Multi-query benchmark</td></tr>
+            <tr><td>NDCG@k</td><td>Graded relevance, pos. discount</td><td>Graded judgments</td></tr>
+            <tr><td>MRR</td><td>Mean Reciprocal Rank</td><td>Single correct answer</td></tr>
+            <tr><td>Recall@k</td><td>Rel. in top-k / Total rel.</td><td>ANN / dense retrieval</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 11: INDEXING SCALE ══════════════ -->
+  <div class="slide" data-index="10">
+    <div class="slide-label">10 — Large Scale Systems</div>
+    <h2 class="section-title">Indexing at <span class="accent">Web Scale</span></h2>
+    <div class="grid-2" style="gap:24px; margin-bottom:20px;">
+      <div class="card card-accent">
+        <div class="card-num">DISTRIBUTED INDEXING</div>
+        <h3>MapReduce / Spark</h3>
+        <p>Web-scale indexing requires distributing document processing across thousands of machines. MapReduce emits (term, doc) pairs; reduce phase builds per-term posting lists and merges shards.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">SHARDING STRATEGY</div>
+        <h3>Document vs. Term Partitioning</h3>
+        <p>Document sharding: each shard holds a subset of docs, queries broadcast to all shards and merged. Term sharding: each shard owns a term range, avoids broadcast but harder to load balance.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">REAL-TIME UPDATES</div>
+        <h3>Incremental Indexing</h3>
+        <p>New docs go to a small in-memory index (delta index). Periodically merged into main index via log-structured merge (LSM) trees. Used in Elasticsearch, Lucene.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">CACHING</div>
+        <h3>Query Result Cache</h3>
+        <p>Popular queries (Zipf distribution: top 20% account for 80% of traffic) served from cache. Static cache for predictable workloads; dynamic LRU/LFU for live traffic.</p>
+      </div>
+    </div>
+    <div class="highlight-box">
+      <p>Google crawls and indexes over <strong style="color:var(--amber)">130 trillion pages</strong>. Their index is petabytes in size and must serve results in under 200ms globally — a monumental distributed systems challenge.</p>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 12: AI IMPACT ══════════════ -->
+  <div class="slide" data-index="11">
+    <div class="ai-glow"></div>
+    <div class="slide-label" style="color:var(--cyan);">11 — AI Transformation</div>
+    <h2 class="section-title">Impact of <span class="accent-cyan">Artificial Intelligence</span> on IS&R</h2>
+    <div class="grid-3">
+      <div class="card card-cyan">
+        <div class="ai-pill"><span class="ai-pill-dot"></span>NLP</div>
+        <h3>Neural Language Models</h3>
+        <p>BERT, RoBERTa, T5, and GPT-4 understand semantics, context, and intent — not just keywords. Query understanding, document understanding, and abstractive snippet generation are now possible.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="ai-pill"><span class="ai-pill-dot"></span>DENSE RETRIEVAL</div>
+        <h3>Semantic / Vector Search</h3>
+        <p>Bi-encoder models (DPR, E5, GTE) encode queries and documents into the same embedding space. Captures meaning, not just surface form. Bridges vocabulary mismatch between user and document.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="ai-pill"><span class="ai-pill-dot"></span>LLM</div>
+        <h3>RAG — Retrieval-Augmented Generation</h3>
+        <p>LLMs retrieve relevant context from a knowledge base before generating answers. Reduces hallucination, enables up-to-date knowledge, and grounds responses in verifiable sources.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="ai-pill" style="background:rgba(245,166,35,0.1); border-color:rgba(245,166,35,0.3); color:var(--amber);"><span class="ai-pill-dot" style="background:var(--amber)"></span>RANKING</div>
+        <h3>Learning to Rank (LTR)</h3>
+        <p>ML models (LambdaMART, RankNet, LightGBM) trained on click data and relevance judgments to optimize NDCG directly. Combined with features from BM25, PageRank, freshness, user context.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="ai-pill" style="background:rgba(245,166,35,0.1); border-color:rgba(245,166,35,0.3); color:var(--amber);"><span class="ai-pill-dot" style="background:var(--amber)"></span>PERSONALIZATION</div>
+        <h3>User Modeling &amp; Personalization</h3>
+        <p>Deep learning models build user behavior profiles from search history, clicks, dwell time. Collaborative filtering and content-based methods personalize rankings per user.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="ai-pill" style="background:rgba(245,166,35,0.1); border-color:rgba(245,166,35,0.3); color:var(--amber);"><span class="ai-pill-dot" style="background:var(--amber)"></span>MULTIMODAL</div>
+        <h3>Multimodal Retrieval</h3>
+        <p>CLIP, DALL-E, and vision-language models enable image-text search. Query with text, retrieve images (or vice versa). Video retrieval, audio search, and cross-modal RAG are frontier areas.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 13: AI DEEP DIVE ══════════════ -->
+  <div class="slide" data-index="12">
+    <div class="ai-glow" style="left:-80px; right:auto; background:radial-gradient(circle, rgba(245,166,35,0.1), transparent 70%)"></div>
+    <div class="slide-label">12 — AI: Deeper Look</div>
+    <div class="split">
+      <div>
+        <h2 class="section-title" style="margin-bottom:16px;">How Transformers Changed <span class="accent">Everything</span></h2>
+        <div class="timeline">
+          <div class="tl-item">
+            <div class="tl-dot">2013</div>
+            <div class="tl-content">
+              <h4>Word2Vec / GloVe</h4>
+              <p>Static word embeddings capture semantic similarity. "king − man + woman ≈ queen". First neural representation learning for IR.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot">2018</div>
+            <div class="tl-content">
+              <h4>BERT &amp; Transformers</h4>
+              <p>Contextual embeddings. BERT as cross-encoder re-ranker (MonoBERT) achieves massive TREC gains. Google deploys BERT in 2019 — largest update in search history.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot">2020</div>
+            <div class="tl-content">
+              <h4>Dense Retrieval (DPR, ColBERT)</h4>
+              <p>Bi-encoders scale BERT to first-stage retrieval. ColBERT's late interaction enables BERT-quality at ANN speed — token-level MaxSim matching.</p>
+            </div>
+          </div>
+          <div class="tl-item">
+            <div class="tl-dot">2023+</div>
+            <div class="tl-content">
+              <h4>LLMs + RAG + Conversational Search</h4>
+              <p>Retrieval-augmented LLMs (GPT-4 with Bing, Gemini, Perplexity) redefine search as a dialogue. Generative IR: directly generate answers from retrieved passages.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card card-cyan">
+          <div class="card-num">SPLADE</div>
+          <h3>Sparse Neural Models</h3>
+          <p>Combines neural understanding with sparse representations. Expands queries with learned term weights — bridging the gap between BM25 and dense retrieval. Highly efficient and explainable.</p>
+        </div>
+        <div class="card card-cyan">
+          <div class="card-num">GENERATIVE IR</div>
+          <h3>LLMs as Retrievers</h3>
+          <p>LLMs like GPT-4 can generate document identifiers directly (DSI — Differentiable Search Index). The model memorizes the corpus and retrieves by generating doc IDs autoregressively.</p>
+        </div>
+        <div class="highlight-box" style="border-color:rgba(0,212,255,0.3); background:rgba(0,212,255,0.05);">
+          <p style="color:#70c8d4;">AI doesn't just improve retrieval — it fundamentally redefines the task: from "find relevant documents" to "synthesize a grounded, verifiable answer."</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ SLIDE 14: SUMMARY ══════════════ -->
+  <div class="slide" data-index="13">
+    <div class="slide-label">Summary</div>
+    <h2 class="section-title" style="margin-bottom:28px;">Key <span class="accent">Takeaways</span></h2>
+    <div class="grid-2" style="gap:20px;">
+      <div class="card card-accent">
+        <div class="card-num">FOUNDATION</div>
+        <h3>Inverted Index is King</h3>
+        <p>Despite 50 years, the inverted index remains the foundational structure for text retrieval — now augmented by neural layers on top.</p>
+      </div>
+      <div class="card card-accent">
+        <div class="card-num">RANKING</div>
+        <h3>BM25 Still Competes</h3>
+        <p>BM25 remains a strong baseline that dense models must beat. Hybrid retrieval (BM25 + dense vectors) consistently outperforms either alone.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">SCALE</div>
+        <h3>Two-Stage Architecture</h3>
+        <p>Recall-first retrieval (fast, approximate) followed by precision-focused re-ranking (slow, neural) is the dominant production pattern.</p>
+      </div>
+      <div class="card card-cyan">
+        <div class="card-num">AI SHIFT</div>
+        <h3>From Retrieval to Generation</h3>
+        <p>AI transforms IS&R from document retrieval to answer synthesis. RAG, conversational search, and multimodal retrieval define the next frontier.</p>
+      </div>
+      <div class="card" style="grid-column: 1 / -1; border-color: rgba(245,166,35,0.3); background: var(--amber-dim);">
+        <div class="card-num">CORE PIPELINE</div>
+        <div style="font-family:var(--mono); font-size:14px; color:var(--amber); letter-spacing:0.05em; margin-top:4px;">
+          Query Understanding → BM25/ANN Retrieval → Neural Re-Ranking → RRF Fusion → LLM Answer Generation → Evaluation (NDCG / MRR)
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end deck -->
+
+<!-- Navigation -->
+<div class="nav">
+  <button id="prevBtn">← Prev</button>
+  <div class="nav-dots" id="dots"></div>
+  <span class="nav-counter" id="counter">1 / 14</span>
+  <button id="nextBtn">Next →</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+
+  const dotsContainer = document.getElementById('dots');
+  const counter = document.getElementById('counter');
+  const progress = document.getElementById('progress');
+
+  // Build dots
+  slides.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === 0 ? ' active' : '');
+    dot.addEventListener('click', () => goTo(i));
+    dotsContainer.appendChild(dot);
+  });
+
+  function updateUI() {
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i === current);
+    });
+    counter.textContent = `${current + 1} / ${total}`;
+    progress.style.width = `${((current + 1) / total) * 100}%`;
+  }
+
+  function goTo(n) {
+    if (n === current) return;
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current - (n > current ? 0 : 1) < 0 ? 0 : n - (n > current ? -1 : 1) >= total ? total-1 : 0].classList.remove('exit'), 600);
+    const old = current;
+    current = Math.max(0, Math.min(total - 1, n));
+    slides[old].classList.add('exit');
+    slides[old].classList.remove('active');
+    setTimeout(() => slides[old].classList.remove('exit'), 500);
+    slides[current].classList.add('active');
+    updateUI();
+  }
+
+  function goTo2(n) {
+    const clamped = Math.max(0, Math.min(total - 1, n));
+    if (clamped === current) return;
+    const old = current;
+    current = clamped;
+    slides[old].classList.remove('active');
+    slides[old].classList.add('exit');
+    setTimeout(() => slides[old].classList.remove('exit'), 500);
+    slides[current].classList.add('active');
+    updateUI();
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', () => goTo2(current - 1));
+  document.getElementById('nextBtn').addEventListener('click', () => goTo2(current + 1));
+  document.querySelectorAll('.dot').forEach((d, i) => {
+    d.addEventListener('click', () => goTo2(i));
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goTo2(current + 1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') goTo2(current - 1);
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
